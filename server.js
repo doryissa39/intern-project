@@ -1,70 +1,67 @@
-// ======================================================
-// IMPORTS
-// ======================================================
 
-// Express helps us create our backend/API.
-const express = require('express');
+const express = require("express");
+const db = require("./db");
+const authRoutes = require("./auth");
 
-// This imports the MySQL connection we created in db.js.
-const db = require('./db');
-
-// Create our Express application.
 const app = express();
-
 
 // ======================================================
 // MIDDLEWARE
 // ======================================================
 
-// This allows Express to understand JSON data.
-//
-// For example, when Postman sends:
-//
-// {
-//   "name": "My Website"
-// }
-//
-// Express can read it using req.body.
+// Allow Express to read JSON from Postman and React
 app.use(express.json());
+
+// Allow React (localhost:5173) to access the backend
+app.use((req, res, next) => {
+    res.header("Access-Control-Allow-Origin", "http://localhost:5173");
+    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+    if (req.method === "OPTIONS") {
+        return res.sendStatus(204);
+    }
+
+    next();
+});
+
+// ======================================================
+// AUTHENTICATION - REGISTER AND LOGIN
+// ======================================================
+
+// Connect auth.js to the backend
+// POST /api/register
+// POST /api/login
+app.use("/api", authRoutes);
 
 
 // ======================================================
 // PROJECTS - CREATE
 // ======================================================
 
-// POST /projects
-//
-// Used when we want to CREATE a new project.
-//
-// Postman sends JSON data to our backend.
-app.post('/projects', (req, res) => {
+app.post("/projects", (req, res) => {
 
-    // Get the information sent by Postman.
     const { name, description, user_id } = req.body;
 
-    // SQL query:
-    // INSERT = add new data to the database.
+    if (!name || !name.trim()) {
+        return res.status(400).json({
+            message: "Project name is required"
+        });
+    }
+
     const sql = `
         INSERT INTO projects (name, description, user_id)
         VALUES (?, ?, ?)
     `;
 
-    // The ? symbols are placeholders.
-    // The values inside [ ] will replace them.
     db.query(sql, [name, description, user_id], (err, result) => {
 
-        // If MySQL gives us an error,
-        // send an error response.
         if (err) {
-            return res.status(500).json({
-                error: err.message
-            });
+            return res.status(500).json({ error: err.message });
         }
 
-        // If everything worked,
-        // tell Postman that the project was created.
         res.status(201).json({
-            message: 'Project created successfully',
+            message: "Project created successfully",
             project_id: result.insertId
         });
     });
@@ -75,23 +72,14 @@ app.post('/projects', (req, res) => {
 // PROJECTS - GET ALL
 // ======================================================
 
-// GET /projects
-//
-// Used to get ALL projects from MySQL.
-app.get('/projects', (req, res) => {
+app.get("/projects", (req, res) => {
 
-    // SQL query:
-    // SELECT = get/read data.
-    // * = all columns.
-    db.query('SELECT * FROM projects', (err, results) => {
+    db.query("SELECT * FROM projects", (err, results) => {
 
         if (err) {
-            return res.status(500).json({
-                error: err.message
-            });
+            return res.status(500).json({ error: err.message });
         }
 
-        // Send the projects back to Postman as JSON.
         res.json(results);
     });
 });
@@ -101,37 +89,28 @@ app.get('/projects', (req, res) => {
 // PROJECTS - GET ONE
 // ======================================================
 
-// GET /projects/5
-//
-// Used to get one specific project.
-//
-// :id means the ID comes from the URL.
-app.get('/projects/:id', (req, res) => {
+app.get("/projects/:id", (req, res) => {
 
-    // Get the ID from the URL.
     const id = req.params.id;
 
-    // Find the project with this ID.
-    const sql = 'SELECT * FROM projects WHERE id = ?';
+    db.query(
+        "SELECT * FROM projects WHERE id = ?",
+        [id],
+        (err, results) => {
 
-    db.query(sql, [id], (err, results) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
 
-        if (err) {
-            return res.status(500).json({
-                error: err.message
-            });
+            if (results.length === 0) {
+                return res.status(404).json({
+                    message: "Project not found"
+                });
+            }
+
+            res.json(results[0]);
         }
-
-        // If no project was found.
-        if (results.length === 0) {
-            return res.status(404).json({
-                message: 'Project not found'
-            });
-        }
-
-        // Send the project to Postman.
-        res.json(results[0]);
-    });
+    );
 });
 
 
@@ -139,46 +118,40 @@ app.get('/projects/:id', (req, res) => {
 // PROJECTS - UPDATE
 // ======================================================
 
-// PUT /projects/5
-//
-// Used to UPDATE an existing project.
-app.put('/projects/:id', (req, res) => {
+app.put("/projects/:id", (req, res) => {
 
-    // Get the project ID from the URL.
     const id = req.params.id;
+    const { name, description } = req.body;
 
-    // Get the new information from Postman.
-    const { name, description, user_id } = req.body;
+    if (!name || !name.trim()) {
+        return res.status(400).json({
+            message: "Project name is required"
+        });
+    }
 
-    // SQL UPDATE query.
+    // Keep the existing user_id when updating
     const sql = `
         UPDATE projects
-        SET name = ?, description = ?, user_id = ?
+        SET name = ?, description = ?
         WHERE id = ?
     `;
 
-    db.query(
-        sql,
-        [name, description, user_id, id],
-        (err, result) => {
+    db.query(sql, [name, description, id], (err, result) => {
 
-            if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
-            }
+        if (err) {
+            return res.status(500).json({ error: err.message });
+        }
 
-            if (result.affectedRows === 0) {
-                return res.status(404).json({
-                    message: 'Project not found'
-                });
-            }
-
-            res.json({
-                message: 'Project updated successfully'
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                message: "Project not found"
             });
         }
-    );
+
+        res.json({
+            message: "Project updated successfully"
+        });
+    });
 });
 
 
@@ -186,34 +159,30 @@ app.put('/projects/:id', (req, res) => {
 // PROJECTS - DELETE
 // ======================================================
 
-// DELETE /projects/5//
-// Used to DELETE a project.
-app.delete('/projects/:id', (req, res) => {
+app.delete("/projects/:id", (req, res) => {
 
-    // Get the project ID from the URL.
     const id = req.params.id;
 
-    // SQL DELETE query.
-    const sql = 'DELETE FROM projects WHERE id = ?';
+    db.query(
+        "DELETE FROM projects WHERE id = ?",
+        [id],
+        (err, result) => {
 
-    db.query(sql, [id], (err, result) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
 
-        if (err) {
-            return res.status(500).json({
-                error: err.message
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: "Project not found"
+                });
+            }
+
+            res.json({
+                message: "Project deleted successfully"
             });
         }
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: 'Project not found'
-            });
-        }
-
-        res.json({
-            message: 'Project deleted successfully'
-        });
-    });
+    );
 });
 
 
@@ -221,15 +190,16 @@ app.delete('/projects/:id', (req, res) => {
 // TASKS - CREATE
 // ======================================================
 
-// POST /tasks
-//
-// Creates a new task.
-app.post('/tasks', (req, res) => {
+app.post("/tasks", (req, res) => {
 
-    // Get task information from Postman.
     const { title, description, status, project_id } = req.body;
 
-    // SQL INSERT query.
+    if (!title || !title.trim()) {
+        return res.status(400).json({
+            message: "Task title is required"
+        });
+    }
+
     const sql = `
         INSERT INTO tasks (title, description, status, project_id)
         VALUES (?, ?, ?, ?)
@@ -237,17 +207,15 @@ app.post('/tasks', (req, res) => {
 
     db.query(
         sql,
-        [title, description, status, project_id],
+        [title, description, status || "pending", project_id],
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             res.status(201).json({
-                message: 'Task created successfully',
+                message: "Task created successfully",
                 task_id: result.insertId
             });
         }
@@ -259,21 +227,14 @@ app.post('/tasks', (req, res) => {
 // TASKS - GET ALL
 // ======================================================
 
-// GET /tasks
-//
-// Gets all tasks.
-app.get('/tasks', (req, res) => {
+app.get("/tasks", (req, res) => {
 
-    // SQL SELECT query.
-    db.query('SELECT * FROM tasks', (err, results) => {
+    db.query("SELECT * FROM tasks", (err, results) => {
 
         if (err) {
-            return res.status(500).json({
-                error: err.message
-            });
+            return res.status(500).json({ error: err.message });
         }
 
-        // Send tasks back as JSON.
         res.json(results);
     });
 });
@@ -283,32 +244,28 @@ app.get('/tasks', (req, res) => {
 // TASKS - GET ONE
 // ======================================================
 
-// GET /tasks/5
-//
-// Gets one specific task.
-app.get('/tasks/:id', (req, res) => {
+app.get("/tasks/:id", (req, res) => {
 
-    // Get ID from the URL.
     const id = req.params.id;
 
-    const sql = 'SELECT * FROM tasks WHERE id = ?';
+    db.query(
+        "SELECT * FROM tasks WHERE id = ?",
+        [id],
+        (err, results) => {
 
-    db.query(sql, [id], (err, results) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
 
-        if (err) {
-            return res.status(500).json({
-                error: err.message
-            });
+            if (results.length === 0) {
+                return res.status(404).json({
+                    message: "Task not found"
+                });
+            }
+
+            res.json(results[0]);
         }
-
-        if (results.length === 0) {
-            return res.status(404).json({
-                message: 'Task not found'
-            });
-        }
-
-        res.json(results[0]);
-    });
+    );
 });
 
 
@@ -316,15 +273,16 @@ app.get('/tasks/:id', (req, res) => {
 // TASKS - UPDATE
 // ======================================================
 
-// PUT /tasks/5
-//
-// Updates an existing task.
-app.put('/tasks/:id', (req, res) => {
+app.put("/tasks/:id", (req, res) => {
 
     const id = req.params.id;
-
-    // Get the new task information.
     const { title, description, status, project_id } = req.body;
+
+    if (!title || !title.trim()) {
+        return res.status(400).json({
+            message: "Task title is required"
+        });
+    }
 
     const sql = `
         UPDATE tasks
@@ -338,19 +296,17 @@ app.put('/tasks/:id', (req, res) => {
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({
-                    error: err.message
-                });
+                return res.status(500).json({ error: err.message });
             }
 
             if (result.affectedRows === 0) {
                 return res.status(404).json({
-                    message: 'Task not found'
+                    message: "Task not found"
                 });
             }
 
             res.json({
-                message: 'Task updated successfully'
+                message: "Task updated successfully"
             });
         }
     );
@@ -361,33 +317,30 @@ app.put('/tasks/:id', (req, res) => {
 // TASKS - DELETE
 // ======================================================
 
-// DELETE /tasks/5
-//
-// Deletes an existing task.
-app.delete('/tasks/:id', (req, res) => {
+app.delete("/tasks/:id", (req, res) => {
 
     const id = req.params.id;
 
-    const sql = 'DELETE FROM tasks WHERE id = ?';
+    db.query(
+        "DELETE FROM tasks WHERE id = ?",
+        [id],
+        (err, result) => {
 
-    db.query(sql, [id], (err, result) => {
+            if (err) {
+                return res.status(500).json({ error: err.message });
+            }
 
-        if (err) {
-            return res.status(500).json({
-                error: err.message
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: "Task not found"
+                });
+            }
+
+            res.json({
+                message: "Task deleted successfully"
             });
         }
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: 'Task not found'
-            });
-        }
-
-        res.json({
-            message: 'Task deleted successfully'
-        });
-    });
+    );
 });
 
 
@@ -395,7 +348,6 @@ app.delete('/tasks/:id', (req, res) => {
 // START SERVER
 // ======================================================
 
-// Start our backend server on port 3000.
 app.listen(3000, () => {
-    console.log('Server running on http://localhost:3000');
+    console.log("Server running on http://localhost:3000");
 });
