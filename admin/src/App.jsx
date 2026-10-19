@@ -1,8 +1,8 @@
-
 import { useState } from "react";
+import Projects from "./pages/projects";
 import Login from "./components/Login";
-import Projects from "./pages/Projects";
-
+import Tasks from "./pages/Tasks";
+import Users from "./pages/Users";
 function App() {
     const [isLoggedIn, setIsLoggedIn] = useState(
         !!localStorage.getItem("token")
@@ -25,7 +25,7 @@ function App() {
 
     return (
         <div>
-            <h1>Admin Panel</h1>
+            <h1>Admin Panelss</h1>
 
             <nav>
                 <button onClick={() => setPage("Dashboard")}>
@@ -54,9 +54,9 @@ function App() {
 
             {page === "Projects" && <Projects />}
 
-            {page === "Tasks" && <h2>Tasks</h2>}
+            {page === "Tasks" && <Tasks />}
 
-            {page === "Users" && <h2>Users</h2>}
+            {page === "Users" && <Users />}
 
             <button onClick={handleLogout}>
                 Logout

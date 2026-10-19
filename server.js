@@ -1,5 +1,8 @@
 
+require("dotenv").config();
+
 const express = require("express");
+const jwt = require("jsonwebtoken");
 const db = require("./db");
 const authRoutes = require("./auth");
 
@@ -9,10 +12,9 @@ const app = express();
 // MIDDLEWARE
 // ======================================================
 
-// Allow Express to read JSON from Postman and React
 app.use(express.json());
 
-// Allow React (localhost:5173) to access the backend
+// Allow React Admin to communicate with Express
 app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", "http://localhost:5173");
     res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
@@ -26,14 +28,66 @@ app.use((req, res, next) => {
 });
 
 // ======================================================
-// AUTHENTICATION - REGISTER AND LOGIN
+// AUTHENTICATION
 // ======================================================
 
-// Connect auth.js to the backend
-// POST /api/register
-// POST /api/login
+// Public registration and login routes
 app.use("/api", authRoutes);
 
+// ======================================================
+// JWT VERIFICATION
+// ======================================================
+
+function verifyToken(req, res, next) {
+
+    const header = req.headers.authorization;
+
+    // Check if token exists
+    if (!header || !/^Bearer\s+\S+$/i.test(header)) {
+        return res.status(401).json({
+            message: "Authentication token required"
+        });
+    }
+
+    const token = header.split(/\s+/)[1];
+
+    try {
+        // Verify JWT
+        const decoded = jwt.verify(
+            token,
+            process.env.JWT_SECRET
+        );
+
+        req.user = decoded;
+
+        // Continue to the requested route
+        next();
+
+    } catch (err) {
+        return res.status(401).json({
+            message: "Invalid or expired token"
+        });
+    }
+}
+
+// Protect all routes defined below
+app.use(verifyToken);
+
+// ======================================================
+// HELPER FUNCTIONS
+// ======================================================
+
+function validId(id) {
+    return Number.isSafeInteger(Number(id)) && Number(id) > 0;
+}
+
+function databaseError(res, err) {
+    console.error("Database error:", err);
+
+    return res.status(500).json({
+        message: "Database operation failed"
+    });
+}
 
 // ======================================================
 // PROJECTS - CREATE
@@ -43,9 +97,15 @@ app.post("/projects", (req, res) => {
 
     const { name, description, user_id } = req.body;
 
-    if (!name || !name.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
         return res.status(400).json({
             message: "Project name is required"
+        });
+    }
+
+    if (!validId(user_id)) {
+        return res.status(400).json({
+            message: "Valid user ID is required"
         });
     }
 
@@ -54,19 +114,22 @@ app.post("/projects", (req, res) => {
         VALUES (?, ?, ?)
     `;
 
-    db.query(sql, [name, description, user_id], (err, result) => {
+    db.query(
+        sql,
+        [name.trim(), description || "", user_id],
+        (err, result) => {
 
-        if (err) {
-            return res.status(500).json({ error: err.message });
+            if (err) {
+                return databaseError(res, err);
+            }
+
+            res.status(201).json({
+                message: "Project created successfully",
+                project_id: result.insertId
+            });
         }
-
-        res.status(201).json({
-            message: "Project created successfully",
-            project_id: result.insertId
-        });
-    });
+    );
 });
-
 
 // ======================================================
 // PROJECTS - GET ALL
@@ -77,13 +140,12 @@ app.get("/projects", (req, res) => {
     db.query("SELECT * FROM projects", (err, results) => {
 
         if (err) {
-            return res.status(500).json({ error: err.message });
+            return databaseError(res, err);
         }
 
         res.json(results);
     });
 });
-
 
 // ======================================================
 // PROJECTS - GET ONE
@@ -93,13 +155,19 @@ app.get("/projects/:id", (req, res) => {
 
     const id = req.params.id;
 
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid project ID"
+        });
+    }
+
     db.query(
         "SELECT * FROM projects WHERE id = ?",
         [id],
         (err, results) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             if (results.length === 0) {
@@ -113,7 +181,6 @@ app.get("/projects/:id", (req, res) => {
     );
 });
 
-
 // ======================================================
 // PROJECTS - UPDATE
 // ======================================================
@@ -123,37 +190,45 @@ app.put("/projects/:id", (req, res) => {
     const id = req.params.id;
     const { name, description } = req.body;
 
-    if (!name || !name.trim()) {
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid project ID"
+        });
+    }
+
+    if (typeof name !== "string" || !name.trim()) {
         return res.status(400).json({
             message: "Project name is required"
         });
     }
 
-    // Keep the existing user_id when updating
     const sql = `
         UPDATE projects
         SET name = ?, description = ?
         WHERE id = ?
     `;
 
-    db.query(sql, [name, description, id], (err, result) => {
+    db.query(
+        sql,
+        [name.trim(), description || "", id],
+        (err, result) => {
 
-        if (err) {
-            return res.status(500).json({ error: err.message });
-        }
+            if (err) {
+                return databaseError(res, err);
+            }
 
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Project not found"
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: "Project not found"
+                });
+            }
+
+            res.json({
+                message: "Project updated successfully"
             });
         }
-
-        res.json({
-            message: "Project updated successfully"
-        });
-    });
+    );
 });
-
 
 // ======================================================
 // PROJECTS - DELETE
@@ -163,13 +238,19 @@ app.delete("/projects/:id", (req, res) => {
 
     const id = req.params.id;
 
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid project ID"
+        });
+    }
+
     db.query(
         "DELETE FROM projects WHERE id = ?",
         [id],
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             if (result.affectedRows === 0) {
@@ -185,7 +266,6 @@ app.delete("/projects/:id", (req, res) => {
     );
 });
 
-
 // ======================================================
 // TASKS - CREATE
 // ======================================================
@@ -194,9 +274,23 @@ app.post("/tasks", (req, res) => {
 
     const { title, description, status, project_id } = req.body;
 
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({
             message: "Task title is required"
+        });
+    }
+
+    if (!validId(project_id)) {
+        return res.status(400).json({
+            message: "Valid project ID is required"
+        });
+    }
+
+    const taskStatus = status || "pending";
+
+    if (!["pending", "in progress", "completed"].includes(taskStatus)) {
+        return res.status(400).json({
+            message: "Invalid task status"
         });
     }
 
@@ -207,11 +301,11 @@ app.post("/tasks", (req, res) => {
 
     db.query(
         sql,
-        [title, description, status || "pending", project_id],
+        [title.trim(), description || "", taskStatus, project_id],
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             res.status(201).json({
@@ -222,7 +316,6 @@ app.post("/tasks", (req, res) => {
     );
 });
 
-
 // ======================================================
 // TASKS - GET ALL
 // ======================================================
@@ -232,13 +325,12 @@ app.get("/tasks", (req, res) => {
     db.query("SELECT * FROM tasks", (err, results) => {
 
         if (err) {
-            return res.status(500).json({ error: err.message });
+            return databaseError(res, err);
         }
 
         res.json(results);
     });
 });
-
 
 // ======================================================
 // TASKS - GET ONE
@@ -248,13 +340,19 @@ app.get("/tasks/:id", (req, res) => {
 
     const id = req.params.id;
 
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid task ID"
+        });
+    }
+
     db.query(
         "SELECT * FROM tasks WHERE id = ?",
         [id],
         (err, results) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             if (results.length === 0) {
@@ -268,7 +366,6 @@ app.get("/tasks/:id", (req, res) => {
     );
 });
 
-
 // ======================================================
 // TASKS - UPDATE
 // ======================================================
@@ -278,9 +375,27 @@ app.put("/tasks/:id", (req, res) => {
     const id = req.params.id;
     const { title, description, status, project_id } = req.body;
 
-    if (!title || !title.trim()) {
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid task ID"
+        });
+    }
+
+    if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({
             message: "Task title is required"
+        });
+    }
+
+    if (!validId(project_id)) {
+        return res.status(400).json({
+            message: "Valid project ID is required"
+        });
+    }
+
+    if (!["pending", "in progress", "completed"].includes(status)) {
+        return res.status(400).json({
+            message: "Invalid task status"
         });
     }
 
@@ -292,11 +407,11 @@ app.put("/tasks/:id", (req, res) => {
 
     db.query(
         sql,
-        [title, description, status, project_id, id],
+        [title.trim(), description || "", status, project_id, id],
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             if (result.affectedRows === 0) {
@@ -312,7 +427,6 @@ app.put("/tasks/:id", (req, res) => {
     );
 });
 
-
 // ======================================================
 // TASKS - DELETE
 // ======================================================
@@ -321,13 +435,19 @@ app.delete("/tasks/:id", (req, res) => {
 
     const id = req.params.id;
 
+    if (!validId(id)) {
+        return res.status(400).json({
+            message: "Invalid task ID"
+        });
+    }
+
     db.query(
         "DELETE FROM tasks WHERE id = ?",
         [id],
         (err, result) => {
 
             if (err) {
-                return res.status(500).json({ error: err.message });
+                return databaseError(res, err);
             }
 
             if (result.affectedRows === 0) {
@@ -343,11 +463,12 @@ app.delete("/tasks/:id", (req, res) => {
     );
 });
 
-
 // ======================================================
 // START SERVER
 // ======================================================
 
-app.listen(3000, () => {
-    console.log("Server running on http://localhost:3000");
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
 });
