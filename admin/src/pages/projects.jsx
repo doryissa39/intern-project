@@ -1,6 +1,9 @@
 
 import { useEffect, useState } from "react";
 
+// Deployed backend URL
+const API_URL = "https://taskflow-backend-j0jr.onrender.com";
+
 function Projects() {
     const [projects, setProjects] = useState([]);
 
@@ -13,28 +16,25 @@ function Projects() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-    // Get the JWT saved after login
+    // Get JWT token after login
     const getToken = () => localStorage.getItem("token");
 
-    // Load projects when the page opens
+    // Load projects when page opens
     useEffect(() => {
         getProjects();
     }, []);
 
-    // GET /projects
+    // GET all projects
     const getProjects = async () => {
         setLoading(true);
         setError("");
 
         try {
-            const response = await fetch(
-                "http://localhost:3000/projects",
-                {
-                    headers: {
-                        Authorization: `Bearer ${getToken()}`
-                    }
+            const response = await fetch(`${API_URL}/projects`, {
+                headers: {
+                    Authorization: `Bearer ${getToken()}`
                 }
-            );
+            });
 
             if (!response.ok) {
                 throw new Error("Failed to load projects");
@@ -68,9 +68,9 @@ function Projects() {
             let response;
 
             if (editingId !== null) {
-                // UPDATE
+                // UPDATE project
                 response = await fetch(
-                    `http://localhost:3000/projects/${editingId}`,
+                    `${API_URL}/projects/${editingId}`,
                     {
                         method: "PUT",
                         headers: {
@@ -85,22 +85,19 @@ function Projects() {
                 );
 
             } else {
-                // CREATE
-                response = await fetch(
-                    "http://localhost:3000/projects",
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            Authorization: `Bearer ${getToken()}`
-                        },
-                        body: JSON.stringify({
-                            name,
-                            description,
-                            user_id: 1
-                        })
-                    }
-                );
+                // CREATE project
+                response = await fetch(`${API_URL}/projects`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${getToken()}`
+                    },
+                    body: JSON.stringify({
+                        name,
+                        description,
+                        user_id: 1
+                    })
+                });
             }
 
             if (!response.ok) {
@@ -134,7 +131,7 @@ function Projects() {
 
         try {
             const response = await fetch(
-                `http://localhost:3000/projects/${id}`,
+                `${API_URL}/projects/${id}`,
                 {
                     method: "DELETE",
                     headers: {
@@ -158,7 +155,7 @@ function Projects() {
         }
     };
 
-    // Fill form with project data
+    // Fill form for editing
     const editProject = (project) => {
         setEditingId(project.id);
         setName(project.name);
