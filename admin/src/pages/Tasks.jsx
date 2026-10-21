@@ -1,27 +1,34 @@
+
 import { useEffect, useState } from "react";
 
+const API_URL = "https://taskflow-backend-j0jr.onrender.com";
+
 function Tasks() {
-    // Store tasks from MySQL
     const [tasks, setTasks] = useState([]);
 
-    // Form inputs
     const [title, setTitle] = useState("");
     const [description, setDescription] = useState("");
     const [status, setStatus] = useState("pending");
-    const [projectId, setProjectId] = useState("2");
+    const [projectId, setProjectId] = useState("");
 
-    // Error message
     const [error, setError] = useState("");
 
-    // Load tasks when the page opens
+    // Get token saved after login
+    const getToken = () => localStorage.getItem("token");
+
+    // Load tasks when page opens
     useEffect(() => {
         getTasks();
     }, []);
 
-    // GET all tasks
+    // GET tasks
     const getTasks = async () => {
         try {
-            const response = await fetch("http://localhost:3000/tasks");
+            const response = await fetch(`${API_URL}/tasks`, {
+                headers: {
+                    Authorization: `Bearer ${getToken()}`
+                }
+            });
 
             if (!response.ok) {
                 throw new Error("Failed to load tasks");
@@ -29,41 +36,42 @@ function Tasks() {
 
             const data = await response.json();
             setTasks(data);
+            setError("");
 
         } catch (error) {
             setError("Failed to load tasks.");
         }
     };
 
-    // CREATE a new task
+    // CREATE task
     const createTask = async (e) => {
         e.preventDefault();
         setError("");
 
         try {
-            const response = await fetch("http://localhost:3000/tasks", {
+            const response = await fetch(`${API_URL}/tasks`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    Authorization: `Bearer ${getToken()}`
                 },
                 body: JSON.stringify({
                     title,
                     description,
                     status,
-                    project_id: Number(projectId),
-                }),
+                    project_id: Number(projectId)
+                })
             });
 
             if (!response.ok) {
                 throw new Error("Failed to create task");
             }
 
-            // Clear form
             setTitle("");
             setDescription("");
             setStatus("pending");
+            setProjectId("");
 
-            // Refresh task list
             await getTasks();
 
         } catch (error) {
@@ -71,15 +79,18 @@ function Tasks() {
         }
     };
 
-    // DELETE a task
+    // DELETE task
     const deleteTask = async (id) => {
         setError("");
 
         try {
             const response = await fetch(
-                `http://localhost:3000/tasks/${id}`,
+                `${API_URL}/tasks/${id}`,
                 {
                     method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${getToken()}`
+                    }
                 }
             );
 
@@ -87,7 +98,6 @@ function Tasks() {
                 throw new Error("Failed to delete task");
             }
 
-            // Refresh the list after deleting
             await getTasks();
 
         } catch (error) {
@@ -99,7 +109,6 @@ function Tasks() {
         <div>
             <h2>Tasks</h2>
 
-            {/* Create Task Form */}
             <form onSubmit={createTask}>
                 <input
                     type="text"
@@ -138,14 +147,12 @@ function Tasks() {
                 </button>
             </form>
 
-            {/* Show errors */}
             {error && <p>{error}</p>}
 
             <hr />
 
             <h2>Task List</h2>
 
-            {/* Display all tasks */}
             {tasks.length === 0 && <p>No tasks found.</p>}
 
             {tasks.map((task) => (
@@ -155,7 +162,6 @@ function Tasks() {
                     <p>Status: {task.status}</p>
                     <p>Project ID: {task.project_id}</p>
 
-                    {/* Delete button */}
                     <button
                         type="button"
                         onClick={() => deleteTask(task.id)}
