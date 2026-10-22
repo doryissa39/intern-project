@@ -35,7 +35,7 @@ function Login({ onLogin }) {
     }
 
     return (
-        <div>
+        <div class="container">
             <h2>Admin Login</h2>
 
             <form onSubmit={handleSubmit}>
