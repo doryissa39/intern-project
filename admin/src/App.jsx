@@ -25,7 +25,7 @@ function App() {
 
     return (
         <div>
-            <h1>Admin Panelss</h1>
+            <h1>Admin Panels</h1>
 
             <nav>
                 <button onClick={() => setPage("Dashboard")}>
