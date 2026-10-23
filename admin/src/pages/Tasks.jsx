@@ -160,9 +160,9 @@ function Tasks() {
 
                 {/* Create Task Form */}
                 <form
-                    onSubmit={createTask}
-                    className="task-form"
-                >
+    onSubmit={createTask}
+    className="task-form text-left"
+>
                     <h2>Create Task</h2>
 
                     <div className="form-group">
