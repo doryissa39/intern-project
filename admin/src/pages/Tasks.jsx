@@ -153,118 +153,149 @@ function Tasks() {
     };
 
     return (
-        <div>
-            <h2>Tasks</h2>
+        <div className="tasks-page">
+            <div className="tasks-container">
 
-            <form onSubmit={createTask}>
-                <div>
-                    <label>Task Title</label>
-                    <input
-                        type="text"
-                        placeholder="Task title"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        required
-                    />
-                </div>
+                <h1>Tasks</h1>
 
-                <div>
-                    <label>Description</label>
-                    <input
-                        type="text"
-                        placeholder="Description"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                    />
-                </div>
-
-                <div>
-                    <label>Status</label>
-                    <select
-                        value={status}
-                        onChange={(e) => setStatus(e.target.value)}
-                    >
-                        <option value="pending">Pending</option>
-                        <option value="in progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Select Project</label>
-
-                    <select
-                        value={projectId}
-                        onChange={(e) => setProjectId(e.target.value)}
-                        required
-                    >
-                        <option value="">Choose a project</option>
-
-                        {projects.map((project) => (
-                            <option
-                                key={project.id}
-                                value={project.id}
-                            >
-                                {project.name}
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <button
-                    type="submit"
-                    disabled={saving || loading || projects.length === 0}
+                {/* Create Task Form */}
+                <form
+                    onSubmit={createTask}
+                    className="task-form"
                 >
-                    {saving ? "Creating..." : "Create Task"}
-                </button>
-            </form>
+                    <h2>Create Task</h2>
 
-            {projects.length === 0 && !loading && (
-                <p>No projects available. Create a project first.</p>
-            )}
+                    <div className="form-group">
+                        <label>Task Title</label>
+                        <input
+                            type="text"
+                            placeholder="Task title"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            required
+                        />
+                    </div>
 
-            {error && <p style={{ color: "red" }}>{error}</p>}
-            {success && <p style={{ color: "green" }}>{success}</p>}
+                    <div className="form-group">
+                        <label>Description</label>
+                        <input
+                            type="text"
+                            placeholder="Description"
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                        />
+                    </div>
 
-            <hr />
+                    <div className="form-group">
+                        <label>Status</label>
+                        <select
+                            className="block w-full max-w-[430px] h-[38px] px-3 border border-slate-300 rounded-md bg-white text-sm"
+                            value={status}
+                            onChange={(e) => setStatus(e.target.value)}
+                        >
+                            <option value="pending">Pending</option>
+                            <option value="in progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
 
-            <h2>Task List</h2>
+                    <div className="form-group">
+                        <label>Select Project</label>
 
-            {loading ? (
-                <p>Loading tasks...</p>
-            ) : (
-                <>
-                    {tasks.length === 0 && <p>No tasks found.</p>}
+                        <select
+                            className="block w-full max-w-[430px] h-[38px] px-3 border border-slate-300 rounded-md bg-white text-sm"
+                            value={projectId}
+                            onChange={(e) => setProjectId(e.target.value)}
+                            required
+                        >
+                            <option value="">Choose a project</option>
 
-                    {tasks.map((task) => {
-                        const project = projects.find(
-                            (p) => Number(p.id) === Number(task.project_id)
-                        );
-
-                        return (
-                            <div key={task.id}>
-                                <h3>{task.title}</h3>
-                                <p>{task.description}</p>
-                                <p>Status: {task.status}</p>
-                                <p>
-                                    Project: {project
-                                        ? project.name
-                                        : `ID ${task.project_id}`}
-                                </p>
-
-                                <button
-                                    type="button"
-                                    onClick={() => deleteTask(task.id)}
+                            {projects.map((project) => (
+                                <option
+                                    key={project.id}
+                                    value={project.id}
                                 >
-                                    Delete
-                                </button>
+                                    {project.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
 
-                                <hr />
-                            </div>
-                        );
-                    })}
-                </>
-            )}
+                    <button
+                        type="submit"
+                        className="create-btn"
+                        disabled={saving || loading || projects.length === 0}
+                    >
+                        {saving ? "Creating..." : "Create Task"}
+                    </button>
+                </form>
+
+                {projects.length === 0 && !loading && (
+                    <p>No projects available. Create a project first.</p>
+                )}
+
+                {error && (
+                    <p className="error-message">{error}</p>
+                )}
+
+                {success && (
+                    <p className="success-message">{success}</p>
+                )}
+
+                {/* Task List */}
+                <div className="task-list">
+                    <h2>Task List</h2>
+
+                    {loading ? (
+                        <p>Loading tasks...</p>
+                    ) : (
+                        <>
+                            {tasks.length === 0 && (
+                                <p>No tasks found.</p>
+                            )}
+
+                            {tasks.map((task) => {
+                                const project = projects.find(
+                                    (p) => Number(p.id) === Number(task.project_id)
+                                );
+
+                                return (
+                                    <div
+                                        key={task.id}
+                                        className="task-card"
+                                    >
+                                        <h3>{task.title}</h3>
+
+                                        <p>{task.description}</p>
+
+                                        <p>
+                                            Status:
+                                            <span className="task-status">
+                                                {task.status}
+                                            </span>
+                                        </p>
+
+                                        <p>
+                                            Project: {project
+                                                ? project.name
+                                                : `ID ${task.project_id}`}
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => deleteTask(task.id)}
+                                            className="delete-btn"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </>
+                    )}
+                </div>
+
+            </div>
         </div>
     );
 }
